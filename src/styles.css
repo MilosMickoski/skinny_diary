@@ -130,7 +130,6 @@ h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -.045em; }
 .live-nutrition strong { color: #c45f8d; }
 .save-button { border-radius: 16px; background: #e783ad; box-shadow: 0 9px 20px rgba(216, 109, 156, .2); }
 .scanner-video { border: 5px solid #fde8f1; background: #332b32; }
-.scanner-video { transform: scaleX(-1); }
 .manual-barcode { border-top-color: #f4e2eb; }
 .settings-divider { background: #f4e2eb; }
 .storage-note { color: #d86d9c; }
