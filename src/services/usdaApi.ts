@@ -12,6 +12,8 @@ export type UsdaFoodOption = {
   defaultQuantity: number
   caloriesPerGram: number
   proteinPerGram: number
+  carbsPerGram: number
+  fatsPerGram: number
   basisLabel: string
 }
 
@@ -36,6 +38,16 @@ type UsdaSearchFood = {
   servingSizeUnit?: string
   dataType?: string
   foodNutrients?: UsdaNutrient[]
+}
+
+function servingInGrams(value: number, unit: string): number {
+  const normalizedUnit = unit.trim().toLowerCase()
+  if (normalizedUnit === 'g' || normalizedUnit === 'gram' || normalizedUnit === 'grams') return value
+  if (normalizedUnit === 'kg' || normalizedUnit === 'kilogram' || normalizedUnit === 'kilograms') return value * 1000
+  if (normalizedUnit === 'mg' || normalizedUnit === 'milligram' || normalizedUnit === 'milligrams') return value / 1000
+  if (normalizedUnit === 'oz' || normalizedUnit === 'ounce' || normalizedUnit === 'ounces') return value * 28.3495
+  if (normalizedUnit === 'lb' || normalizedUnit === 'lbs' || normalizedUnit === 'pound' || normalizedUnit === 'pounds') return value * 453.592
+  return 0
 }
 
 type UsdaSearchResponse = {
@@ -66,6 +78,8 @@ function toFoodOption(food: UsdaSearchFood): UsdaFoodOption {
   // records expose the legacy 208 nutrient number.
   let calories = findEnergy(food)
   const protein = findNutrient(food, '203', 1003)
+  const carbs = findNutrient(food, '205', 1005)
+  const fats = findNutrient(food, '204', 1004)
   // A few USDA search records omit a usable Energy value even though their
   // macronutrients are present. Use the standard macro estimate as a fallback.
   if (calories <= 0) {
@@ -73,7 +87,7 @@ function toFoodOption(food: UsdaSearchFood): UsdaFoodOption {
     const carbs = findNutrient(food, '205', 1005)
     calories = protein * 4 + fat * 9 + carbs * 4
   }
-  const grams = unit === 'g' || unit === 'gram' || unit === 'grams' ? sourceQuantity : 100
+  const grams = servingInGrams(sourceQuantity, unit) || 100
   return {
     id: String(food.fdcId),
     name: food.description?.trim() || 'Unnamed USDA food',
@@ -85,6 +99,8 @@ function toFoodOption(food: UsdaSearchFood): UsdaFoodOption {
     defaultQuantity: grams,
     caloriesPerGram: calories / grams,
     proteinPerGram: protein / grams,
+    carbsPerGram: carbs / grams,
+    fatsPerGram: fats / grams,
     basisLabel: `${grams}g source basis`,
   }
 }
@@ -124,10 +140,20 @@ type OpenFoodFactsResponse = {
     product_name_en?: string
     brands?: string
     brands_en?: string
+    quantity?: string
+    serving_size?: string
     nutriments?: Record<string, number | undefined>
     countries_tags_en?: string[]
     stores_tags_en?: string[]
   }
+}
+
+function parseGramQuantity(value?: string): number {
+  // Open Food Facts commonly returns values such as "1 portion (350 g)".
+  const match = value?.match(/(\d+(?:[.,]\d+)?)\s*g\b/i)
+  if (!match) return 0
+  const grams = Number(match[1].replace(',', '.'))
+  return Number.isFinite(grams) && grams > 0 ? grams : 0
 }
 
 function openFoodFactsCodeVariants(barcode: string): string[] {
@@ -140,7 +166,7 @@ function openFoodFactsCodeVariants(barcode: string): string[] {
 }
 
 async function requestOpenFoodFacts(code: string, version: 'v3' | 'v2'): Promise<OpenFoodFactsResponse | null> {
-  const fields = 'code,product_name,product_name_en,brands,brands_en,nutriments,countries_tags_en,stores_tags_en'
+  const fields = 'code,product_name,product_name_en,brands,brands_en,quantity,serving_size,nutriments,countries_tags_en,stores_tags_en'
   const url = version === 'v3'
     ? `https://world.openfoodfacts.org/api/v3/product/${encodeURIComponent(code)}.json?cc=au&lc=en&tags_lc=en&fields=${fields}`
     : `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?cc=au&lc=en&fields=${fields}`
@@ -181,6 +207,8 @@ export async function lookupOpenFoodFacts(barcode: string): Promise<FoodLookupOp
     ? convertedCaloriesPer100g
     : reportedCaloriesPer100g
   const proteinPer100g = Number(nutriments['proteins_100g'] ?? 0)
+  const carbsPer100g = Number(nutriments['carbohydrates_100g'] ?? 0)
+  const fatsPer100g = Number(nutriments['fat_100g'] ?? 0)
   const productName = payload.product.product_name_en?.trim() || payload.product.product_name?.trim()
   if (!productName || caloriesPer100g <= 0) throw new Error('This product does not have usable calorie data.')
   const calorieOptions = energyDiscrepancy > 0.2
@@ -189,5 +217,6 @@ export async function lookupOpenFoodFacts(barcode: string): Promise<FoodLookupOp
       { label: `Reported kcal (${Math.round(reportedCaloriesPer100g)} cal/100g)`, caloriesPerGram: reportedCaloriesPer100g / 100 },
     ]
     : undefined
-  return { id: cleanBarcode, sourceId: cleanBarcode, source: 'Open Food Facts', name: productName, brand: payload.product.brands_en?.trim() || payload.product.brands?.trim(), defaultQuantity: 100, caloriesPerGram: caloriesPer100g / 100, proteinPerGram: proteinPer100g / 100, basisLabel: '100g source basis', isVerified: false, calorieOptions }
+  const defaultQuantity = parseGramQuantity(payload.product.serving_size) || parseGramQuantity(payload.product.quantity) || 100
+  return { id: cleanBarcode, sourceId: cleanBarcode, source: 'Open Food Facts', name: productName, brand: payload.product.brands_en?.trim() || payload.product.brands?.trim(), defaultQuantity, caloriesPerGram: caloriesPer100g / 100, proteinPerGram: proteinPer100g / 100, carbsPerGram: carbsPer100g / 100, fatsPerGram: fatsPer100g / 100, basisLabel: '100g source basis', isVerified: false, calorieOptions }
 }
