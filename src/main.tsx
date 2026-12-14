@@ -8,3 +8,8 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// Keep the static boot screen visible until the first rendered app frame.
+requestAnimationFrame(() => {
+  document.getElementById('boot-screen')?.remove()
+})

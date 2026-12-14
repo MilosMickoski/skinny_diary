@@ -6,9 +6,71 @@
     <meta name="theme-color" content="#f7f4ee" />
     <meta name="description" content="A calm, local-first calorie and protein tracker." />
     <link rel="icon" type="image/png" sizes="64x64" href="%BASE_URL%favicon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Skinny Diary" />
     <title>Skinny Diary</title>
+    <style>
+      html,
+      body {
+        background: #fff;
+      }
+
+      #boot-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-items: center;
+        background: #fff;
+        color: #29232b;
+        font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+      }
+
+      .boot-content {
+        display: grid;
+        justify-items: center;
+        gap: 16px;
+      }
+
+      .boot-mark {
+        width: 44px;
+        height: 44px;
+        object-fit: contain;
+      }
+
+      .boot-spinner {
+        width: 22px;
+        height: 22px;
+        border: 3px solid #f6d3e2;
+        border-top-color: #df4e8a;
+        border-radius: 50%;
+        animation: boot-spin .8s linear infinite;
+      }
+
+      .boot-label {
+        margin: 0;
+        color: #8f7a86;
+        font-size: .8rem;
+        font-weight: 600;
+      }
+
+      @keyframes boot-spin {
+        to { transform: rotate(360deg); }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .boot-spinner { animation: none; }
+      }
+    </style>
   </head>
   <body>
+    <div id="boot-screen" role="status" aria-live="polite" aria-label="Loading Skinny Diary">
+      <div class="boot-content">
+        <img class="boot-mark" src="%BASE_URL%favicon.png" alt="" aria-hidden="true" />
+        <div class="boot-spinner" aria-hidden="true"></div>
+        <p class="boot-label">Loading</p>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
