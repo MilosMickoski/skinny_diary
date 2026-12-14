@@ -169,9 +169,7 @@ h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -.045em; }
 .meal-total { gap: 7px; }
 .meal-total span { color: var(--theme-primary); font-size: .82rem; font-weight: 700; }
 .meal-total span:last-child { color: var(--protein-color); }
-.progress-fill.blue { background: #72b58a; }
 .summary-card .metric:nth-child(2) .metric-label { color: var(--protein-color); }
-.summary-card .metric:nth-child(2) .progress-track { background: #e5f1e8; }
 .meal-total span:last-child { color: var(--protein-color); }
 .food-nutrition { margin-top: 3px; color: #a28c98; font-size: .7rem; }
 .food-nutrition span { gap: 4px; }
@@ -247,7 +245,7 @@ h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -.045em; }
   --theme-border: #f0d6e3;
   --theme-focus: #fbe3ee;
   --theme-focus-ring: #eaa5c2;
-  --protein-color: #62a477;
+  --protein-color: #4d8fc9;
   --carbs-color: #d18a3d;
   --fats-color: #a36b3d;
   --danger-color: #d64545;
@@ -260,6 +258,7 @@ h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -.045em; }
   --theme-border: #d7e7f5;
   --theme-focus: #e2f0fc;
   --theme-focus-ring: #9fc5e7;
+  --protein-color: #62a477;
 }
 :root[data-mode='boy'] .live-nutrition .calories-value,
 :root[data-mode='boy'] .live-nutrition .calories-value strong { color: var(--theme-primary) !important; }
