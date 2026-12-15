@@ -660,3 +660,16 @@ h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -.045em; }
 .custom-meal-item-title { width: 100%; min-width: 0; }
 .result-title-row { width: 100%; min-width: 0; }
 .log-meal-heading { width: 100%; min-width: 0; }
+.share-meal-control { margin-top: 10px; }
+.share-meal-button { width: 100%; padding: 11px 14px; border: 1px solid var(--theme-border); border-radius: 12px; color: var(--theme-primary); background: var(--theme-soft); font-size: .82rem; font-weight: 700; }
+.share-meal-button:disabled { cursor: wait; opacity: .65; }
+.share-meal-status { margin: 7px 0 0; color: #718073; font-size: .72rem; text-align: center; }
+.shared-meal-card h2 { overflow-wrap: anywhere; }
+.shared-meal-ingredients { display: grid; gap: 0; margin: 18px 0 4px; border-top: 1px solid var(--theme-border); }
+.shared-meal-ingredient { display: flex; min-width: 0; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--theme-border); }
+.shared-meal-ingredient > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shared-meal-ingredient small { flex: 0 0 auto; color: #a28c98; }
+.shared-meal-nutrition { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0 0; }
+.shared-meal-prompt { margin: 20px 0 0; color: #6d756d; font-size: .82rem; }
+.shared-meal-error { color: var(--danger-color); font-size: .82rem; }
+.shared-meal-cancel { width: 100%; margin-top: 10px; padding: 11px 14px; border: 1px solid var(--theme-border); border-radius: 12px; color: #6d756d; background: #fff; font-size: .82rem; font-weight: 700; }

@@ -120,10 +120,19 @@ export async function testUsdaApiKey(apiKey: string): Promise<void> {
   }
 }
 
-export async function searchUsdaFoods(query: string, apiKey: string): Promise<UsdaFoodOption[]> {
+export async function searchUsdaFoods(query: string, apiKey: string, includeBranded = false): Promise<UsdaFoodOption[]> {
   const cleanQuery = query.trim()
   if (!cleanQuery) return []
-  const response = await requestUsda(`/foods/search?query=${encodeURIComponent(cleanQuery)}&pageSize=10`, apiKey)
+  const key = apiKey.trim()
+  if (!key) throw new Error('Add a USDA API key in Settings before searching.')
+  const dataType = includeBranded
+    ? ['Foundation', 'SR Legacy', 'Survey (FNDDS)', 'Branded']
+    : ['Foundation', 'SR Legacy', 'Survey (FNDDS)']
+  const response = await fetch(`${USDA_API_BASE}/foods/search?api_key=${encodeURIComponent(key)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: cleanQuery, pageSize: 10, dataType }),
+  })
   if (!response.ok) {
     if (response.status === 403) throw new Error('USDA rejected this key. Check Settings and try again.')
     if (response.status === 429) throw new Error('USDA rate limit reached. Try again later.')
