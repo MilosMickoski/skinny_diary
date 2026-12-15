@@ -187,7 +187,6 @@ h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -.045em; }
 .key-test-message { margin: 11px 0 0; font-size: .72rem; text-align: center; }.key-test-message.success { color: #5f826d; }.key-test-message.error { color: #bd6e55; }
 .search-form { display: grid; gap: 10px; }.search-submit { width: 100%; color: #fffdf9; border-color: #5f826d; background: #5f826d; }.api-error { margin: 15px 0 0; padding: 11px 12px; border-radius: 10px; color: #9c523d; background: #fbece7; font-size: .75rem; line-height: 1.4; }.search-status { margin: 16px 0 0; color: #92978f; font-size: .75rem; }.search-results { display: grid; gap: 10px; max-height: 47vh; margin-top: 20px; overflow-y: auto; }.results-label { margin: 0; color: #92978f; font-size: .72rem; }.food-option { padding: 14px; border: 1px solid #e8e1d6; border-radius: 15px; background: #fffdf9; }.food-option-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }.food-option-title div { display: grid; gap: 4px; }.food-option-title strong { font-size: .82rem; line-height: 1.3; }.food-option-title span, .food-option-title small { color: #92978f; font-size: .68rem; }.food-option-title small { flex: 0 0 auto; text-align: right; }.food-edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 13px; }.food-edit-grid label { display: grid; gap: 4px; color: #777d76; font-size: .67rem; font-weight: 700; }.food-edit-grid input { width: 100%; padding: 9px 10px; border: 1px solid #e1ddd4; border-radius: 9px; color: #29302d; background: #f8f6f1; font-size: .78rem; }.option-add-button { width: 100%; margin-top: 12px; }
 .settings-link { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 30px auto 0; padding: 10px 16px; border: 1px solid var(--theme-border); border-radius: 999px; color: var(--theme-primary); background: #fff; font-size: .8rem; font-weight: 700; }
-.settings-link span { font-size: 1rem; line-height: 1; }
 .settings-screen { padding-bottom: 40px; }
 .settings-screen-header { align-items: center; margin-bottom: 30px; }
 .settings-screen-header h1 { margin: 0; color: #29232b; font-family: 'DM Sans', ui-sans-serif, system-ui, sans-serif; font-size: 1.45rem; font-weight: 700; letter-spacing: -.045em; }
@@ -638,19 +637,26 @@ h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -.045em; }
   .log-meal-toggle .food-nutrition .nutrition-icon { width: 11px; height: 11px; }
 }
 
-/* Keep titles within the space left by quantities and action buttons, with a soft fade at the edge. */
-.food-title-row > strong,
-.custom-meal-item-title > strong,
-.log-meal-copy > strong,
-.result-copy > strong,
-.food-name-line > span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: clip;
-  white-space: nowrap;
-  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 1rem), transparent 100%);
-  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 1rem), transparent 100%);
-}
 .food-title-row > strong,
 .custom-meal-item-title > strong { flex: 1 1 0; }
 .food-name-line > span:first-child { flex: 1 1 0; }
+
+/* Food titles receive the fade only when their text is actually clipped. */
+.overflow-fade-text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.overflow-fade-text.is-overflowing {
+  text-overflow: clip;
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 1rem), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 1rem), transparent 100%);
+}
+
+/* Constrain the log row's grid/flex children so long names cannot widen the row. */
+.food-row { width: 100%; min-width: 0; }
+.food-entry-details { width: 0; min-width: 0; flex: 1 1 0; }
+.food-title-row { width: 100%; min-width: 0; }
+.food-title-row .food-actions,
+.food-title-row .icon-action-button { flex: 0 0 auto; }
+
+/* Keep the same truncation behavior in the other food-card lists. */
+.custom-meal-item-title { width: 100%; min-width: 0; }
+.result-title-row { width: 100%; min-width: 0; }
+.log-meal-heading { width: 100%; min-width: 0; }
