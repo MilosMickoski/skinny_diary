@@ -77,12 +77,20 @@ function App() {
   function saveEntries(next: FoodEntry[]) { setEntries(next); localStorage.setItem('skinny-diary.entries', JSON.stringify(next)) }
   function saveCustomMeals(next: CustomMeal[]) { setCustomMeals(next); localStorage.setItem(CUSTOM_MEALS_STORAGE_KEY, JSON.stringify(next)) }
   function recordFoodHistory(entry: FoodEntry) {
-    if (!Number.isFinite(entry.quantity) || entry.quantity <= 0) return
-    const historyRecord: FoodHistory = { id: entry.sourceId ?? entry.name, name: entry.name, sourceId: entry.sourceId, source: entry.source, dataType: entry.dataType, isVerified: entry.isVerified, caloriesPerGram: entry.calories / entry.quantity, proteinPerGram: entry.protein / entry.quantity, carbsPerGram: entry.carbs / entry.quantity, fatsPerGram: entry.fats / entry.quantity, defaultQuantity: entry.quantity, basisLabel: 'Previously tracked', lastQuantity: entry.quantity, lastUsedAt: Date.now() }
-    const historyIndex = history.findIndex((item) => foodKey(item) === foodKey(historyRecord))
+    recordFoodHistoryBatch([entry])
+  }
+  function recordFoodHistoryBatch(entriesToRecord: FoodEntry[]) {
     const nextHistory = [...history]
-    if (historyIndex < 0) nextHistory.push(historyRecord); else nextHistory[historyIndex] = historyRecord
+    for (const entry of entriesToRecord) {
+      if (!Number.isFinite(entry.quantity) || entry.quantity <= 0) continue
+      const historyRecord: FoodHistory = { id: entry.sourceId ?? entry.name, name: entry.name, sourceId: entry.sourceId, source: entry.source, dataType: entry.dataType, isVerified: entry.isVerified, caloriesPerGram: entry.calories / entry.quantity, proteinPerGram: entry.protein / entry.quantity, carbsPerGram: entry.carbs / entry.quantity, fatsPerGram: entry.fats / entry.quantity, defaultQuantity: entry.quantity, basisLabel: 'Previously tracked', lastQuantity: entry.quantity, lastUsedAt: Date.now() }
+      const historyIndex = nextHistory.findIndex((item) => foodKey(item) === foodKey(historyRecord))
+      if (historyIndex < 0) nextHistory.push(historyRecord); else nextHistory[historyIndex] = historyRecord
+    }
     setHistory(nextHistory); localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(nextHistory))
+  }
+  function recordSharedMealItems(items: SharedMealPayload['items']) {
+    recordFoodHistoryBatch(items.map((item) => ({ ...item, id: crypto.randomUUID(), meal: selectedMeal, unit: 'g' })))
   }
   function openAddFood(meal: MealName = 'Breakfast') { setSelectedMeal(meal); setSelectedEntryId(null); setSelectedCustomIngredientId(null); setActiveCustomMealId(null); setSelectedFood(null); setScreen('add-food') }
   function createCustomMeal() { const now = Date.now(); const customMeal: CustomMeal = { id: crypto.randomUUID(), name: 'New meal', items: [], createdAt: now, updatedAt: now }; saveCustomMeals([customMeal, ...customMeals]); setActiveCustomMealId(customMeal.id); setSelectedCustomIngredientId(null); setScreen('custom-meal') }
@@ -131,6 +139,7 @@ function App() {
     if (!existingMeal) return
     const replacement: CustomMeal = { ...existingMeal, name: payload.name, items: payload.items.map((item) => ({ ...item, id: crypto.randomUUID(), unit: 'g' })), updatedAt: Date.now() }
     saveCustomMeals(customMeals.map((customMeal) => customMeal.id === activeCustomMealId ? replacement : customMeal))
+    recordSharedMealItems(payload.items)
   }
   function deleteCustomMeal() { if (!activeCustomMealId) return; saveCustomMeals(customMeals.filter((item) => item.id !== activeCustomMealId)); setActiveCustomMealId(null); setSelectedCustomIngredientId(null); setScreen('add-food') }
   async function copyCustomMealLink(meal: CustomMeal) {
@@ -165,6 +174,7 @@ function App() {
     const now = Date.now()
     const importedMeal: CustomMeal = { id: crypto.randomUUID(), name: incomingSharedMeal.name, items: incomingSharedMeal.items.map((item) => ({ ...item, id: crypto.randomUUID(), unit: 'g' })), createdAt: now, updatedAt: now }
     saveCustomMeals([importedMeal, ...customMeals])
+    recordSharedMealItems(incomingSharedMeal.items)
     clearMealShareHash(); setIncomingSharedMeal(null); setSharedMealError(''); setActiveCustomMealId(importedMeal.id); setSelectedCustomIngredientId(null); setScreen('custom-meal')
   }
   function addCustomMealToDay(portions: number, meal: MealName) {
