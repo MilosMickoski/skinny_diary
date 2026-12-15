@@ -70,3 +70,17 @@ export function decodeSharedMealHash(hash: string, search = ''): SharedMealHash 
     return { isShare: true, error: 'This meal link is invalid or has been damaged.' }
   }
 }
+
+export function decodeSharedMealLink(value: string): SharedMealHash {
+  const input = value.trim()
+  if (!input) return { isShare: true, error: 'Paste a meal link to import.' }
+  try {
+    const url = new URL(input)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Invalid link protocol')
+    const decoded = decodeSharedMealHash(url.hash, url.search)
+    return decoded.isShare ? decoded : { isShare: true, error: 'This link does not contain a shared meal.' }
+  } catch {
+    const decoded = decodeSharedMealHash(input)
+    return decoded.isShare ? decoded : { isShare: true, error: 'Enter a valid shared meal link.' }
+  }
+}

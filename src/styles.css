@@ -664,6 +664,25 @@ h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -.045em; }
 .share-meal-button { width: 100%; padding: 11px 14px; border: 1px solid var(--theme-border); border-radius: 12px; color: var(--theme-primary); background: var(--theme-soft); font-size: .82rem; font-weight: 700; }
 .share-meal-button:disabled { cursor: wait; opacity: .65; }
 .share-meal-status { margin: 7px 0 0; color: #718073; font-size: .72rem; text-align: center; }
+.custom-meal-sharing-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 10px; margin-top: 20px; }
+.custom-meal-sharing-actions .share-meal-control { min-width: 0; margin-top: 0; }
+.meal-action-button { display: grid; width: 100%; height: 46px; place-items: center; padding: 0; border: 0; border-radius: 14px; color: var(--theme-primary); background: var(--theme-soft); }
+.meal-action-button svg { width: 20px; height: 20px; fill: currentColor; }
+.meal-action-button:hover, .meal-action-button:focus-visible { filter: brightness(.93); }
+.meal-action-button:focus-visible { outline: 3px solid var(--theme-focus-ring); outline-offset: 2px; }
+.meal-action-button:disabled { cursor: wait; opacity: .65; }
+.meal-action-delete { color: var(--danger-color); background: var(--danger-soft); }
+.import-meal-button { flex: 0 0 auto; padding: 10px 12px; border: 1px solid var(--theme-border); border-radius: 12px; color: var(--theme-primary); background: #fff; font-size: .75rem; font-weight: 700; }
+.import-meal-dialog form { display: grid; gap: 12px; margin-top: 16px; }
+.import-clipboard-button { width: 100%; min-height: 46px; margin-top: 0; }
+.import-manual-button { padding: 9px 12px; border: 0 !important; color: var(--theme-primary); background: transparent; font-size: .8rem; font-weight: 700; }
+.import-meal-dialog .confirm-dialog-actions { margin-top: 2px; }
+.import-meal-link-field { display: grid; gap: 7px; color: #525951; font-size: .8rem; font-weight: 700; }
+.import-meal-link-field textarea { width: 100%; min-height: 90px; padding: 11px 12px; border: 1px solid var(--theme-border); border-radius: 12px; outline: none; color: #29232b; background: #fff; font: 400 16px/1.4 'DM Sans', ui-sans-serif, system-ui, sans-serif; resize: vertical; }
+.import-meal-link-field textarea:focus { border-color: var(--theme-primary); box-shadow: 0 0 0 3px var(--theme-focus-ring); }
+.import-meal-error { margin-top: 9px !important; color: var(--danger-color) !important; }
+.import-confirm-button { border-color: var(--theme-primary) !important; color: #fff; background: var(--theme-primary); }
+.import-confirm-button:disabled { cursor: not-allowed; opacity: .45; }
 .shared-meal-card h2 { overflow-wrap: anywhere; }
 .shared-meal-ingredients { display: grid; gap: 0; margin: 18px 0 4px; border-top: 1px solid var(--theme-border); }
 .shared-meal-ingredient { display: flex; min-width: 0; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--theme-border); }
