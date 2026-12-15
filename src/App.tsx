@@ -40,10 +40,11 @@ function foodKey(food: Pick<FoodLookupOption, 'sourceId' | 'name'>) { return foo
 function formatQuantity(value: number) { return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(2))) }
 
 function App() {
-  const [initialSharedMeal] = useState(() => decodeSharedMealHash(window.location.hash, window.location.search))
-  const [screen, setScreen] = useState<Screen>(initialSharedMeal.isShare ? 'shared-meal' : 'diary')
-  const [incomingSharedMeal, setIncomingSharedMeal] = useState<SharedMealPayload | null>(initialSharedMeal.isShare ? initialSharedMeal.meal ?? null : null)
-  const [sharedMealError, setSharedMealError] = useState(initialSharedMeal.isShare ? initialSharedMeal.error ?? '' : '')
+  const [hasInitialSharedMeal] = useState(() => new URLSearchParams(window.location.search).has('add-meal') || window.location.hash.startsWith('#add-meal'))
+  const [screen, setScreen] = useState<Screen>(hasInitialSharedMeal ? 'shared-meal' : 'diary')
+  const [incomingSharedMeal, setIncomingSharedMeal] = useState<SharedMealPayload | null>(null)
+  const [sharedMealError, setSharedMealError] = useState('')
+  const [sharedMealLoading, setSharedMealLoading] = useState(hasInitialSharedMeal)
   const [entries, setEntries] = useState<FoodEntry[]>(loadEntries)
   const [customMeals, setCustomMeals] = useState<CustomMeal[]>(loadCustomMeals)
   const [history, setHistory] = useState<FoodHistory[]>(loadHistory)
@@ -135,7 +136,7 @@ function App() {
   async function copyCustomMealLink(meal: CustomMeal) {
     const payload: SharedMealPayload = { name: meal.name, items: meal.items.map(({ name, quantity, calories, protein, carbs, fats, sourceId, source, dataType, isVerified }) => ({ name, quantity, calories, protein, carbs, fats, sourceId, source, dataType, isVerified })) }
     const link = new URL(import.meta.env.BASE_URL, window.location.origin)
-    link.searchParams.set('add-meal', encodeSharedMeal(payload))
+    link.searchParams.set('add-meal', await encodeSharedMeal(payload))
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable')
       await navigator.clipboard.writeText(link.href)
@@ -158,7 +159,7 @@ function App() {
     link.hash = ''
     window.history.replaceState(null, '', `${link.pathname}${link.search}`)
   }
-  function cancelSharedMeal() { clearMealShareHash(); setIncomingSharedMeal(null); setSharedMealError(''); setScreen('diary') }
+  function cancelSharedMeal() { clearMealShareHash(); setIncomingSharedMeal(null); setSharedMealError(''); setSharedMealLoading(false); setScreen('diary') }
   function importSharedMeal() {
     if (!incomingSharedMeal) return
     const now = Date.now()
@@ -179,20 +180,27 @@ function App() {
 
   useEffect(() => { document.documentElement.dataset.mode = mode; return () => { delete document.documentElement.dataset.mode } }, [mode])
   useEffect(() => {
-    function handleSharedMealLink() {
-      const decoded = decodeSharedMealHash(window.location.hash, window.location.search)
-      if (!decoded.isShare) return
+    let requestId = 0
+    async function handleSharedMealLink() {
+      const currentRequest = ++requestId
+      const isSharedLink = new URLSearchParams(window.location.search).has('add-meal') || window.location.hash.startsWith('#add-meal')
+      if (!isSharedLink) return
+      setSharedMealLoading(true)
+      setScreen('shared-meal')
+      const decoded = await decodeSharedMealHash(window.location.hash, window.location.search)
+      if (currentRequest !== requestId || !decoded.isShare) return
       setIncomingSharedMeal(decoded.meal ?? null)
       setSharedMealError(decoded.error ?? '')
-      setScreen('shared-meal')
+      setSharedMealLoading(false)
     }
     window.addEventListener('hashchange', handleSharedMealLink)
     window.addEventListener('popstate', handleSharedMealLink)
+    void handleSharedMealLink()
     return () => { window.removeEventListener('hashchange', handleSharedMealLink); window.removeEventListener('popstate', handleSharedMealLink) }
   }, [])
 
   const activeCustomMeal = customMeals.find((item) => item.id === activeCustomMealId)
-  if (screen === 'shared-meal') return <SharedMealScreen meal={incomingSharedMeal} error={sharedMealError} nutrients={nutrients} onConfirm={importSharedMeal} onCancel={cancelSharedMeal} />
+  if (screen === 'shared-meal') return <SharedMealScreen meal={incomingSharedMeal} error={sharedMealError} loading={sharedMealLoading} nutrients={nutrients} onConfirm={importSharedMeal} onCancel={cancelSharedMeal} />
   if (screen === 'custom-meal' && activeCustomMeal) return <CustomMealScreen meal={activeCustomMeal} dailyMeal={selectedMeal} nutrients={nutrients} onBack={() => { setActiveCustomMealId(null); setScreen('add-food') }} onChangeName={updateCustomMealName} onAddIngredient={() => { setSelectedCustomIngredientId(null); setScreen('add-food') }} onEditIngredient={editCustomMealItem} onRemoveIngredient={removeCustomMealItem} onAddToDay={addCustomMealToDay} onDeleteMeal={deleteCustomMeal} onShare={copyCustomMealLink} onImportMeal={replaceCustomMealFromLink} />
   if (screen === 'add-food') return <AddFoodScreen meal={selectedMeal} history={history} customMeals={activeCustomMealId ? [] : customMeals} builderMealName={activeCustomMeal?.name} apiKey={usdaApiKey} nutrients={nutrients} onBack={() => setScreen(activeCustomMealId ? 'custom-meal' : 'diary')} onMealChange={setSelectedMeal} onCreateCustomMeal={createCustomMeal} onSelectCustomMeal={openCustomMeal} onQuickAddFood={quickAddFood} onQuickAddCustomMeal={quickAddCustomMeal} onSelect={(food, meal) => { setSelectedMeal(meal); setSelectedEntryId(null); setSelectedFood(food); setScreen('edit-food') }} onScan={(meal) => { setSelectedMeal(meal); setScreen('scanner') }} onSearchFailed={() => setScreen('add-food')} />
   if (screen === 'edit-food' && selectedFood) return <FoodEditScreen meal={selectedMeal} food={selectedFood} nutrients={nutrients} entryId={selectedEntryId ?? selectedCustomIngredientId ?? undefined} saveLabel={activeCustomMeal ? `${selectedCustomIngredientId ? 'Save' : 'Add'} to ${activeCustomMeal.name || 'meal'}` : undefined} onBack={() => setScreen(selectedEntryId ? 'diary' : activeCustomMealId ? 'custom-meal' : 'add-food')} onSave={activeCustomMealId ? saveCustomMealItem : addEntry} />
@@ -295,9 +303,9 @@ function ShareMealButton({ meal, onShare }: { meal: CustomMeal; onShare: (meal: 
   return <div className="share-meal-control"><button className="share-meal-button meal-action-button" type="button" onClick={copyLink} disabled={copying} aria-label={copying ? 'Copying meal link' : 'Copy meal link'} title={copying ? 'Copying meal link' : 'Copy meal link'}><CopyIcon /></button>{status && <p className="share-meal-status" role="status">{status}</p>}</div>
 }
 
-function SharedMealScreen({ meal, error, nutrients, onConfirm, onCancel }: { meal: SharedMealPayload | null; error: string; nutrients: NutrientVisibility; onConfirm: () => void; onCancel: () => void }) {
+function SharedMealScreen({ meal, error, loading, nutrients, onConfirm, onCancel }: { meal: SharedMealPayload | null; error: string; loading: boolean; nutrients: NutrientVisibility; onConfirm: () => void; onCancel: () => void }) {
   const totals = meal?.items.reduce((sum, item) => ({ calories: sum.calories + item.calories, protein: sum.protein + item.protein, carbs: sum.carbs + item.carbs, fats: sum.fats + item.fats }), { calories: 0, protein: 0, carbs: 0, fats: 0 })
-  return <div className="app-shell full-screen"><header className="subscreen-header"><button className="back-button" type="button" onClick={onCancel} aria-label="Back to diary">←</button></header><main><section className="edit-food-card shared-meal-card"><p className="eyebrow">Shared meal</p>{meal && totals ? <><h2>{meal.name}</h2><p className="muted compact">{meal.items.length} {meal.items.length === 1 ? 'ingredient' : 'ingredients'}</p><div className="shared-meal-ingredients">{meal.items.map((item, index) => <div className="shared-meal-ingredient" key={`${item.name}-${index}`}><span>{item.name}</span><small>{formatQuantity(item.quantity)}g</small></div>)}</div><div className="food-nutrition shared-meal-nutrition">{nutrients.calories && <span className="calories-value"><NutritionIcon kind="calories" />{Math.round(totals.calories)} cal</span>}{nutrients.protein && <span className="protein-value"><NutritionIcon kind="protein" />{Math.round(totals.protein)} g</span>}{nutrients.carbs && <span className="carbs-value"><NutritionIcon kind="carbs" />{Math.round(totals.carbs)} g</span>}{nutrients.fats && <span className="fats-value"><NutritionIcon kind="fats" />{Math.round(totals.fats)} g</span>}</div><p className="shared-meal-prompt">Add a copy to My Meals? You can edit or delete it anytime.</p><button className="save-button" type="button" onClick={onConfirm}>Add to My Meals</button></> : <><h2>Unable to open meal</h2><p className="shared-meal-error" role="alert">{error || 'This meal link is invalid or incomplete.'}</p></>}<button className="shared-meal-cancel" type="button" onClick={onCancel}>Cancel</button></section></main></div>
+  return <div className="app-shell full-screen"><header className="subscreen-header"><button className="back-button" type="button" onClick={onCancel} aria-label="Back to diary">←</button></header><main><section className="edit-food-card shared-meal-card"><p className="eyebrow">Shared meal</p>{meal && totals ? <><h2>{meal.name}</h2><p className="muted compact">{meal.items.length} {meal.items.length === 1 ? 'ingredient' : 'ingredients'}</p><div className="shared-meal-ingredients">{meal.items.map((item, index) => <div className="shared-meal-ingredient" key={`${item.name}-${index}`}><span>{item.name}</span><small>{formatQuantity(item.quantity)}g</small></div>)}</div><div className="food-nutrition shared-meal-nutrition">{nutrients.calories && <span className="calories-value"><NutritionIcon kind="calories" />{Math.round(totals.calories)} cal</span>}{nutrients.protein && <span className="protein-value"><NutritionIcon kind="protein" />{Math.round(totals.protein)} g</span>}{nutrients.carbs && <span className="carbs-value"><NutritionIcon kind="carbs" />{Math.round(totals.carbs)} g</span>}{nutrients.fats && <span className="fats-value"><NutritionIcon kind="fats" />{Math.round(totals.fats)} g</span>}</div><p className="shared-meal-prompt">Add a copy to My Meals? You can edit or delete it anytime.</p><button className="save-button" type="button" onClick={onConfirm}>Add to My Meals</button></> : loading ? <><h2>Opening shared meal</h2><p className="muted compact" role="status">Reading meal details…</p></> : <><h2>Unable to open meal</h2><p className="shared-meal-error" role="alert">{error || 'This meal link is invalid or incomplete.'}</p></>}<button className="shared-meal-cancel" type="button" onClick={onCancel}>Cancel</button></section></main></div>
 }
 
 function CustomMealScreen({ meal, dailyMeal, nutrients, onBack, onChangeName, onAddIngredient, onEditIngredient, onRemoveIngredient, onAddToDay, onDeleteMeal, onShare, onImportMeal }: { meal: CustomMeal; dailyMeal: MealName; nutrients: NutrientVisibility; onBack: () => void; onChangeName: (name: string) => void; onAddIngredient: () => void; onEditIngredient: (item: CustomMealItem) => void; onRemoveIngredient: (id: string) => void; onAddToDay: (portions: number, meal: MealName) => void; onDeleteMeal: () => void; onShare: (meal: CustomMeal) => Promise<void>; onImportMeal: (payload: SharedMealPayload) => void }) {
@@ -314,8 +322,8 @@ function CustomMealScreen({ meal, dailyMeal, nutrients, onBack, onChangeName, on
   const portions = Number(portionText)
   const portionMultiplier = Number.isFinite(portions) && portions > 0 ? portions : 0
   const mealNutrition = meal.items.reduce((sum, item) => ({ calories: sum.calories + item.calories, protein: sum.protein + item.protein, carbs: sum.carbs + item.carbs, fats: sum.fats + item.fats }), { calories: 0, protein: 0, carbs: 0, fats: 0 })
-  function importSharedMeal(link: string) {
-    const decoded = decodeSharedMealLink(link)
+  async function importSharedMeal(link: string) {
+    const decoded = await decodeSharedMealLink(link)
     if (!decoded.isShare || !decoded.meal) { setImportError(decoded.isShare ? decoded.error ?? 'This meal link is invalid.' : 'This link does not contain a shared meal.'); return }
     onImportMeal(decoded.meal)
     setImportDialogOpen(false)
@@ -337,7 +345,7 @@ function CustomMealScreen({ meal, dailyMeal, nutrients, onBack, onChangeName, on
         setImportError('The clipboard is empty. Paste the meal link below instead.')
         return
       }
-      importSharedMeal(link)
+      await importSharedMeal(link)
     } catch {
       setManualPasteOpen(true)
       setImportError('Clipboard access was denied or unavailable. Paste the meal link below instead.')
@@ -345,9 +353,9 @@ function CustomMealScreen({ meal, dailyMeal, nutrients, onBack, onChangeName, on
       setReadingClipboard(false)
     }
   }
-  function submitImport(event: FormEvent<HTMLFormElement>) {
+  async function submitImport(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    importSharedMeal(importLink)
+    await importSharedMeal(importLink)
   }
   return <div className="app-shell full-screen"><header className="subscreen-header"><button className="back-button" onClick={onBack} aria-label="Back to meals">←</button><h1>Custom meal</h1></header><main><section className="custom-meal-card"><label className="custom-meal-name"><span>Meal name</span><input value={meal.name} onChange={(event) => onChangeName(event.target.value)} aria-label="Meal name" /></label>{meal.items.length > 0 && <div className="custom-meal-preview" aria-label={`Nutrition for ${portionMultiplier} portions`}><span className="custom-meal-preview-label">Meal total</span><div className="food-nutrition">{nutrients.calories && <span className="calories-value" aria-label={`${Math.round(mealNutrition.calories * portionMultiplier)} calories`}><NutritionIcon kind="calories" />{Math.round(mealNutrition.calories * portionMultiplier)}</span>}{nutrients.protein && <span className="protein-value" aria-label={`${Math.round(mealNutrition.protein * portionMultiplier)} grams protein`}><NutritionIcon kind="protein" />{Math.round(mealNutrition.protein * portionMultiplier)}</span>}{nutrients.carbs && <span className="carbs-value" aria-label={`${Math.round(mealNutrition.carbs * portionMultiplier)} grams carbs`}><NutritionIcon kind="carbs" />{Math.round(mealNutrition.carbs * portionMultiplier)}</span>}{nutrients.fats && <span className="fats-value" aria-label={`${Math.round(mealNutrition.fats * portionMultiplier)} grams fats`}><NutritionIcon kind="fats" />{Math.round(mealNutrition.fats * portionMultiplier)}</span>}</div></div>}{meal.items.length > 0 && <div className="custom-meal-add-controls"><label className="quantity-field portion-field"><span>Portions</span><input type="number" min="0.01" step="any" value={portionText} onChange={(event) => setPortionText(event.target.value)} aria-label="Portions" /></label><button className="save-button custom-meal-add-button" disabled={!Number.isFinite(portions) || portions <= 0} onClick={() => onAddToDay(portions, dailyMeal)}>Add to {dailyMeal}</button></div>}<div className="custom-meal-ingredients-heading"><h2>Ingredients</h2></div>{meal.items.length === 0 ? <div className="custom-meal-empty"><p>No ingredients yet</p></div> : <div className="custom-meal-item-list">{meal.items.map((item) => <div className="custom-meal-item" key={item.id} role="button" tabIndex={0} onClick={() => onEditIngredient(item)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onEditIngredient(item) } }}><div className="custom-meal-item-title"><OverflowFadeText as="strong">{item.name}</OverflowFadeText><span>{formatQuantity(item.quantity)}g</span><button className="icon-action-button remove-button" aria-label={`Remove ${item.name}`} onClick={(event) => { event.stopPropagation(); onRemoveIngredient(item.id) }}><DeleteIcon /></button></div><div className="food-nutrition">{nutrients.calories && <span className="calories-value"><NutritionIcon kind="calories" />{Math.round(item.calories)}</span>}{nutrients.protein && <span className="protein-value"><NutritionIcon kind="protein" />{Math.round(item.protein)}</span>}{nutrients.carbs && <span className="carbs-value"><NutritionIcon kind="carbs" />{Math.round(item.carbs)}</span>}{nutrients.fats && <span className="fats-value"><NutritionIcon kind="fats" />{Math.round(item.fats)}</span>}</div></div>)}</div>}<button className="add-row custom-meal-add-food-row" onClick={onAddIngredient}><span>+</span> Add food to {meal.name.toLowerCase()}</button><div className="custom-meal-sharing-actions"><ShareMealButton meal={meal} onShare={onShare} /><button className="meal-action-button meal-action-import" type="button" onClick={() => { setImportLink(''); setImportError(''); setManualPasteOpen(false); setImportDialogOpen(true) }} aria-label="Import meal" title="Import meal"><ImportIcon /></button><button className="meal-action-button meal-action-delete" type="button" onClick={() => setDeleteDialogOpen(true)} aria-label="Delete meal" title="Delete meal"><DeleteIcon /></button></div></section></main>{importDialogOpen && <div className="confirm-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setImportDialogOpen(false) }}><section className="confirm-dialog import-meal-dialog" role="dialog" aria-modal="true" aria-labelledby="import-meal-title"><h2 id="import-meal-title">Import meal</h2><form onSubmit={submitImport}><button className="save-button import-clipboard-button" type="button" onClick={importFromClipboard} disabled={readingClipboard}>{readingClipboard ? 'Reading clipboard…' : 'Import from clipboard'}</button>{importError && <p className="import-meal-error" role="alert">{importError}</p>}{manualPasteOpen && <><label className="import-meal-link-field"><span>Meal link</span><textarea rows={3} value={importLink} onChange={(event) => { setImportLink(event.target.value); setImportError('') }} placeholder="Paste meal link here" /></label><div className="confirm-dialog-actions"><button className="confirm-cancel-button" type="button" onClick={() => setImportDialogOpen(false)}>Cancel</button><button className="import-confirm-button" type="submit" disabled={!importLink.trim()}>Import</button></div></>}{!manualPasteOpen && <div className="confirm-dialog-actions"><button className="confirm-cancel-button" type="button" onClick={() => setImportDialogOpen(false)}>Cancel</button><button className="import-manual-button" type="button" onClick={() => { setManualPasteOpen(true); setImportError('') }}>Paste manually</button></div>}</form></section></div>}{deleteDialogOpen && <div className="confirm-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDeleteDialogOpen(false) }}><section className="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-meal-title" aria-describedby="delete-meal-description"><h2 id="delete-meal-title">Delete {meal.name}?</h2><p id="delete-meal-description">This will permanently remove this custom meal and its ingredients.</p><div className="confirm-dialog-actions"><button ref={cancelDeleteRef} className="confirm-cancel-button" type="button" onClick={() => setDeleteDialogOpen(false)}>Cancel</button><button className="confirm-delete-button" type="button" onClick={onDeleteMeal}>Delete meal</button></div></section></div>}</div>
 }
