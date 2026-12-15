@@ -380,7 +380,7 @@ const nutrientDefinitions = [
   { key: 'fats', label: 'Fats', unit: 'g', icon: 'fats' },
 ] as const
 
-function ModeIcon({ mode }: { mode: AppMode }) { return <span className="mode-icon" aria-hidden="true">{mode === 'girl' ? '♀' : '♂'}</span> }
+function ModeIcon({ mode }: { mode: AppMode }) { return <span className="mode-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">{mode === 'girl' ? <><circle cx="12" cy="8.5" r="4.5" /><path d="M12 13v8m-3-3h6" /></> : <><circle cx="9" cy="15" r="4.5" /><path d="m12.2 11.8 8-8M15 3h6v6" /></>}</svg></span> }
 
 function Settings({ goals, usdaApiKey, mode, nutrients, onChange }: { goals: Goals; usdaApiKey: string; mode: AppMode; nutrients: NutrientVisibility; onChange: (settings: SettingsValues) => void }) {
   const [draft, setDraft] = useState<SettingsValues>({ ...goals, usdaApiKey, mode, nutrients })

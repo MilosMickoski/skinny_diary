@@ -414,7 +414,8 @@ h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -.045em; }
 .settings-mode-group legend { color: #525951; font-size: .82rem; }
 .mode-option { min-height: 48px; padding: 9px 12px; border-color: var(--theme-border); font-size: .86rem; }
 .mode-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.mode-icon { display: inline-grid; width: 25px; height: 25px; place-items: center; border-radius: 50%; color: currentColor; background: var(--theme-soft); font-size: 1.1rem; line-height: 1; }
+.mode-icon { display: inline-grid; width: 25px; height: 25px; flex: 0 0 25px; place-items: center; border-radius: 50%; color: currentColor; background: var(--theme-soft); }
+.mode-icon svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mode-option.selected .mode-icon { background: #fff; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .settings-section .settings-field { margin: 0; }
@@ -436,7 +437,8 @@ h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -.045em; }
 .settings-mode-group legend { margin-bottom: 8px; font-size: .75rem; }
 .mode-options { gap: 7px; }
 .mode-option { min-height: 40px; padding: 7px 10px; gap: 7px; border-radius: 10px; font-size: .78rem; }
-.mode-icon { width: 21px; height: 21px; font-size: .95rem; }
+.mode-icon { width: 21px; height: 21px; flex-basis: 21px; }
+.mode-icon svg { width: 13px; height: 13px; }
 .settings-section .settings-field { gap: 6px; font-size: .75rem; }
 .settings-section .settings-field > input { padding: 10px 11px; border-radius: 11px; font-size: 16px; }
 .settings-section .settings-actions { margin-top: 10px; }
