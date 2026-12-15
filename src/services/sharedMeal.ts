@@ -33,11 +33,12 @@ function optionalText(value: unknown, maxLength = 200): string | undefined {
   return typeof value === 'string' && value.length <= maxLength ? value : undefined
 }
 
-export function decodeSharedMealHash(hash: string): SharedMealHash {
-  if (!hash.startsWith('#add-meal')) return { isShare: false }
-  if (!hash.startsWith(prefix)) return { isShare: true, error: 'This meal link is incomplete or invalid.' }
+export function decodeSharedMealHash(hash: string, search = ''): SharedMealHash {
+  const queryToken = new URLSearchParams(search).get('add-meal')
+  if (queryToken === null && !hash.startsWith('#add-meal')) return { isShare: false }
+  if (queryToken === null && !hash.startsWith(prefix)) return { isShare: true, error: 'This meal link is incomplete or invalid.' }
   try {
-    const token = hash.slice(prefix.length)
+    const token = queryToken ?? hash.slice(prefix.length)
     if (!token || token.length > 100_000) throw new Error('Invalid link size')
     const base64 = token.replace(/-/g, '+').replace(/_/g, '/')
     const binary = atob(base64 + '='.repeat((4 - base64.length % 4) % 4))
