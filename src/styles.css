@@ -637,3 +637,20 @@ h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -.045em; }
   .log-meal-toggle .food-nutrition { gap: 5px; }
   .log-meal-toggle .food-nutrition .nutrition-icon { width: 11px; height: 11px; }
 }
+
+/* Keep titles within the space left by quantities and action buttons, with a soft fade at the edge. */
+.food-title-row > strong,
+.custom-meal-item-title > strong,
+.log-meal-copy > strong,
+.result-copy > strong,
+.food-name-line > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 1rem), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 1rem), transparent 100%);
+}
+.food-title-row > strong,
+.custom-meal-item-title > strong { flex: 1 1 0; }
+.food-name-line > span:first-child { flex: 1 1 0; }
