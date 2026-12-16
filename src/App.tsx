@@ -8,8 +8,8 @@ type MealName = 'Breakfast' | 'Lunch' | 'Dinner' | 'Snack'
 type Screen = 'diary' | 'settings' | 'add-food' | 'edit-food' | 'scanner' | 'custom-meal' | 'shared-meal'
 type AppMode = 'girl' | 'boy'
 type NutrientVisibility = { calories: boolean; protein: boolean; carbs: boolean; fats: boolean }
-type FoodEntry = { id: string; name: string; meal: MealName; quantity: number; unit: 'g'; calories: number; protein: number; carbs: number; fats: number; sourceId?: string; source?: string; dataType?: string; isVerified?: boolean; logMealId?: string; logMealName?: string }
-type CustomMealItem = Omit<FoodEntry, 'meal'>
+type FoodEntry = { id: string; name: string; meal: MealName; date: string; quantity: number; unit: 'g'; calories: number; protein: number; carbs: number; fats: number; sourceId?: string; source?: string; dataType?: string; isVerified?: boolean; logMealId?: string; logMealName?: string }
+type CustomMealItem = Omit<FoodEntry, 'meal' | 'date'>
 type CustomMeal = { id: string; name: string; items: CustomMealItem[]; createdAt: number; updatedAt: number }
 type Goals = { calories: number; protein: number; carbs: number; fats: number }
 type SettingsValues = Goals & { usdaApiKey: string; mode: AppMode; nutrients: NutrientVisibility }
@@ -26,9 +26,12 @@ const CUSTOM_MEALS_STORAGE_KEY = 'skinny-diary.custom-meals'
 const BUILT_IN_ENTRY_IDS = new Set(['oats', 'yoghurt', 'chicken'])
 
 function readJson<T>(key: string, fallback: T): T { try { const saved = localStorage.getItem(key); return saved ? JSON.parse(saved) as T : fallback } catch { return fallback } }
+function localDateKey(date = new Date()) { const year = date.getFullYear(); const month = String(date.getMonth() + 1).padStart(2, '0'); const day = String(date.getDate()).padStart(2, '0'); return `${year}-${month}-${day}` }
+function isLocalDateKey(value: unknown): value is string { if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; const [year, month, day] = value.split('-').map(Number); const date = new Date(year, month - 1, day); return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day }
 function loadEntries() {
   const saved = readJson<FoodEntry[]>('skinny-diary.entries', [])
-  const entries = saved.filter((entry) => !BUILT_IN_ENTRY_IDS.has(entry.id)).map((entry) => ({ ...entry, calories: Number(entry.calories) || 0, protein: Number(entry.protein) || 0, carbs: Number(entry.carbs) || 0, fats: Number(entry.fats) || 0 }))
+  const today = localDateKey()
+  const entries = saved.filter((entry) => !BUILT_IN_ENTRY_IDS.has(entry.id)).map((entry) => ({ ...entry, date: isLocalDateKey(entry.date) ? entry.date : today, calories: Number(entry.calories) || 0, protein: Number(entry.protein) || 0, carbs: Number(entry.carbs) || 0, fats: Number(entry.fats) || 0 }))
   if (JSON.stringify(entries) !== JSON.stringify(saved)) localStorage.setItem('skinny-diary.entries', JSON.stringify(entries))
   return entries
 }
@@ -50,6 +53,7 @@ function App() {
   const [sharedMealError, setSharedMealError] = useState('')
   const [sharedMealLoading, setSharedMealLoading] = useState(hasInitialSharedMeal)
   const [entries, setEntries] = useState<FoodEntry[]>(loadEntries)
+  const [currentDate, setCurrentDate] = useState(localDateKey)
   const [customMeals, setCustomMeals] = useState<CustomMeal[]>(loadCustomMeals)
   const [history, setHistory] = useState<FoodHistory[]>(loadHistory)
   const [foodNameAliases, setFoodNameAliases] = useState<FoodNameAliases>(() => readJson<FoodNameAliases>(FOOD_NAME_ALIASES_STORAGE_KEY, {}))
@@ -62,7 +66,22 @@ function App() {
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null)
   const [activeCustomMealId, setActiveCustomMealId] = useState<string | null>(null)
   const [selectedCustomIngredientId, setSelectedCustomIngredientId] = useState<string | null>(null)
-  const totals = useMemo(() => entries.reduce((sum, entry) => ({ calories: sum.calories + entry.calories, protein: sum.protein + entry.protein, carbs: sum.carbs + (entry.carbs ?? 0), fats: sum.fats + (entry.fats ?? 0) }), { calories: 0, protein: 0, carbs: 0, fats: 0 }), [entries])
+  const todayEntries = useMemo(() => entries.filter((entry) => entry.date === currentDate), [entries, currentDate])
+  const totals = useMemo(() => todayEntries.reduce((sum, entry) => ({ calories: sum.calories + entry.calories, protein: sum.protein + entry.protein, carbs: sum.carbs + (entry.carbs ?? 0), fats: sum.fats + (entry.fats ?? 0) }), { calories: 0, protein: 0, carbs: 0, fats: 0 }), [todayEntries])
+
+  useEffect(() => {
+    let midnightTimeout: number | undefined
+    const refreshDate = () => setCurrentDate(localDateKey())
+    const scheduleMidnightRefresh = () => {
+      const now = new Date()
+      const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      midnightTimeout = window.setTimeout(() => { refreshDate(); scheduleMidnightRefresh() }, Math.max(1, nextMidnight.getTime() - now.getTime()))
+    }
+    window.addEventListener('focus', refreshDate)
+    document.addEventListener('visibilitychange', refreshDate)
+    scheduleMidnightRefresh()
+    return () => { window.clearTimeout(midnightTimeout); window.removeEventListener('focus', refreshDate); document.removeEventListener('visibilitychange', refreshDate) }
+  }, [])
 
   useEffect(() => {
     function restoreEmptyNumber(event: FocusEvent) {
@@ -85,17 +104,20 @@ function App() {
     recordFoodHistoryBatch([entry])
   }
   function recordFoodHistoryBatch(entriesToRecord: FoodEntry[]) {
-    const nextHistory = [...history]
-    for (const entry of entriesToRecord) {
-      if (!Number.isFinite(entry.quantity) || entry.quantity <= 0) continue
-      const historyRecord: FoodHistory = { id: entry.sourceId ?? entry.name, name: entry.name, sourceId: entry.sourceId, source: entry.source, dataType: entry.dataType, isVerified: entry.isVerified, caloriesPerGram: entry.calories / entry.quantity, proteinPerGram: entry.protein / entry.quantity, carbsPerGram: entry.carbs / entry.quantity, fatsPerGram: entry.fats / entry.quantity, defaultQuantity: entry.quantity, basisLabel: 'Previously tracked', lastQuantity: entry.quantity, lastUsedAt: Date.now() }
-      const historyIndex = nextHistory.findIndex((item) => foodKey(item) === foodKey(historyRecord))
-      if (historyIndex < 0) nextHistory.push(historyRecord); else nextHistory[historyIndex] = historyRecord
-    }
-    setHistory(nextHistory); localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(nextHistory))
+    setHistory((currentHistory) => {
+      const nextHistory = [...currentHistory]
+      for (const entry of entriesToRecord) {
+        if (!Number.isFinite(entry.quantity) || entry.quantity <= 0) continue
+        const historyRecord: FoodHistory = { id: entry.sourceId ?? entry.name, name: foodName(entry, foodNameAliases), sourceId: entry.sourceId, source: entry.source, dataType: entry.dataType, isVerified: entry.isVerified, caloriesPerGram: entry.calories / entry.quantity, proteinPerGram: entry.protein / entry.quantity, carbsPerGram: entry.carbs / entry.quantity, fatsPerGram: entry.fats / entry.quantity, defaultQuantity: entry.quantity, basisLabel: 'Previously tracked', lastQuantity: entry.quantity, lastUsedAt: Date.now() }
+        const historyIndex = nextHistory.findIndex((item) => foodKey(item) === foodKey(historyRecord))
+        if (historyIndex < 0) nextHistory.push(historyRecord); else nextHistory[historyIndex] = historyRecord
+      }
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(nextHistory))
+      return nextHistory
+    })
   }
-  function recordSharedMealItems(items: SharedMealPayload['items']) {
-    recordFoodHistoryBatch(items.map((item) => ({ ...item, name: foodName(item, foodNameAliases), id: crypto.randomUUID(), meal: selectedMeal, unit: 'g' })))
+  function recordImportedMealItems(items: CustomMealItem[]) {
+    recordFoodHistoryBatch(items.map((item) => ({ ...item, name: foodName(item, foodNameAliases), id: crypto.randomUUID(), meal: selectedMeal, date: localDateKey(), unit: 'g' })))
   }
   function persistFoodNameAlias(food: Pick<FoodLookupOption, 'sourceId' | 'source' | 'name'>, newName: string, entriesToUpdate = entries, mealsToUpdate = customMeals) {
     const key = foodNameKey(food)
@@ -139,7 +161,7 @@ function App() {
   function addEntry(entry: FoodEntry) {
     const isEditing = entries.some((existing) => existing.id === entry.id)
     const existingEntry = entries.find((existing) => existing.id === entry.id)
-    const completeEntry = { ...existingEntry, ...entry, logMealId: entry.logMealId ?? existingEntry?.logMealId, logMealName: entry.logMealName ?? existingEntry?.logMealName, calories: Number(entry.calories) || 0, protein: Number(entry.protein) || 0, carbs: Number(entry.carbs) || 0, fats: Number(entry.fats) || 0 }
+    const completeEntry = { ...existingEntry, ...entry, date: existingEntry?.date ?? entry.date ?? localDateKey(), logMealId: entry.logMealId ?? existingEntry?.logMealId, logMealName: entry.logMealName ?? existingEntry?.logMealName, calories: Number(entry.calories) || 0, protein: Number(entry.protein) || 0, carbs: Number(entry.carbs) || 0, fats: Number(entry.fats) || 0 }
     const nextEntries = isEditing ? entries.map((existing) => existing.id === entry.id ? completeEntry : existing) : [...entries, completeEntry]
     const nameAliasSaved = selectedFood ? persistFoodNameAlias(selectedFood, entry.name, nextEntries) : false
     if (!nameAliasSaved) saveEntries(nextEntries)
@@ -147,9 +169,9 @@ function App() {
   }
   function quickAddFood(food: FoodLookupOption, quantity: number, meal: MealName) {
     if (!Number.isFinite(quantity) || quantity <= 0) return
-    const entry: FoodEntry = { id: crypto.randomUUID(), name: food.name, meal, quantity, unit: 'g', calories: (food.calorieOptions?.[0]?.caloriesPerGram ?? food.caloriesPerGram) * quantity, protein: food.proteinPerGram * quantity, carbs: (food.carbsPerGram ?? 0) * quantity, fats: (food.fatsPerGram ?? 0) * quantity, sourceId: food.sourceId, source: food.source, dataType: food.dataType, isVerified: food.isVerified }
+    const entry: FoodEntry = { id: crypto.randomUUID(), name: food.name, meal, date: localDateKey(), quantity, unit: 'g', calories: (food.calorieOptions?.[0]?.caloriesPerGram ?? food.caloriesPerGram) * quantity, protein: food.proteinPerGram * quantity, carbs: (food.carbsPerGram ?? 0) * quantity, fats: (food.fatsPerGram ?? 0) * quantity, sourceId: food.sourceId, source: food.source, dataType: food.dataType, isVerified: food.isVerified }
     if (activeCustomMealId) {
-      saveCustomMeals(customMeals.map((customMeal) => customMeal.id === activeCustomMealId ? { ...customMeal, items: [...customMeal.items, (({ meal: _dailyMeal, ...item }) => item)(entry)], updatedAt: Date.now() } : customMeal))
+      saveCustomMeals(customMeals.map((customMeal) => customMeal.id === activeCustomMealId ? { ...customMeal, items: [...customMeal.items, (({ meal: _dailyMeal, date: _date, ...item }) => item)(entry)], updatedAt: Date.now() } : customMeal))
     } else saveEntries([...entries, entry])
     recordFoodHistory(entry)
   }
@@ -157,14 +179,14 @@ function App() {
     const customMeal = customMeals.find((item) => item.id === customMealId)
     if (!customMeal?.items.length) return
     const logMealId = crypto.randomUUID()
-    const addedItems = customMeal.items.map((item) => ({ ...item, id: crypto.randomUUID(), meal, logMealId, logMealName: customMeal.name }))
+    const addedItems = customMeal.items.map((item) => ({ ...item, id: crypto.randomUUID(), meal, date: localDateKey(), logMealId, logMealName: customMeal.name }))
     saveEntries([...entries, ...addedItems])
   }
   function removeEntry(id: string) { saveEntries(entries.filter((entry) => entry.id !== id)) }
   function removeLogMeal(logMealId: string) { saveEntries(entries.filter((entry) => entry.logMealId !== logMealId)) }
   function saveCustomMealItem(entry: FoodEntry) {
     if (!activeCustomMealId) return
-    const { meal: _dailyMeal, ...item } = entry
+    const { meal: _dailyMeal, date: _date, ...item } = entry
     const next = customMeals.map((customMeal) => customMeal.id !== activeCustomMealId ? customMeal : { ...customMeal, items: selectedCustomIngredientId ? customMeal.items.map((existing) => existing.id === selectedCustomIngredientId ? { ...item, id: selectedCustomIngredientId } : existing) : [...customMeal.items, item], updatedAt: Date.now() })
     const nameAliasSaved = selectedFood ? persistFoodNameAlias(selectedFood, entry.name, entries, next) : false
     if (!nameAliasSaved) saveCustomMeals(next)
@@ -183,7 +205,7 @@ function App() {
     if (!existingMeal) return
     const replacement: CustomMeal = { ...existingMeal, name: payload.name, items: payload.items.map((item) => ({ ...item, name: foodName(item, foodNameAliases), id: crypto.randomUUID(), unit: 'g' })), updatedAt: Date.now() }
     saveCustomMeals(customMeals.map((customMeal) => customMeal.id === activeCustomMealId ? replacement : customMeal))
-    recordSharedMealItems(payload.items)
+    recordImportedMealItems(replacement.items)
   }
   function deleteCustomMeal() { if (!activeCustomMealId) return; saveCustomMeals(customMeals.filter((item) => item.id !== activeCustomMealId)); setActiveCustomMealId(null); setSelectedCustomIngredientId(null); setScreen('add-food') }
   async function copyCustomMealLink(meal: CustomMeal) {
@@ -218,14 +240,14 @@ function App() {
     const now = Date.now()
     const importedMeal: CustomMeal = { id: crypto.randomUUID(), name: incomingSharedMeal.name, items: incomingSharedMeal.items.map((item) => ({ ...item, name: foodName(item, foodNameAliases), id: crypto.randomUUID(), unit: 'g' })), createdAt: now, updatedAt: now }
     saveCustomMeals([importedMeal, ...customMeals])
-    recordSharedMealItems(incomingSharedMeal.items)
+    recordImportedMealItems(importedMeal.items)
     clearMealShareHash(); setIncomingSharedMeal(null); setSharedMealError(''); setActiveCustomMealId(importedMeal.id); setSelectedCustomIngredientId(null); setScreen('custom-meal')
   }
   function addCustomMealToDay(portions: number, meal: MealName) {
     const customMeal = customMeals.find((item) => item.id === activeCustomMealId)
     if (!customMeal || portions <= 0) return
     const logMealId = crypto.randomUUID()
-    const addedItems: FoodEntry[] = customMeal.items.map((item) => ({ ...item, id: crypto.randomUUID(), meal, logMealId, logMealName: customMeal.name, quantity: item.quantity * portions, calories: item.calories * portions, protein: item.protein * portions, carbs: item.carbs * portions, fats: item.fats * portions }))
+    const addedItems: FoodEntry[] = customMeal.items.map((item) => ({ ...item, id: crypto.randomUUID(), meal, date: localDateKey(), logMealId, logMealName: customMeal.name, quantity: item.quantity * portions, calories: item.calories * portions, protein: item.protein * portions, carbs: item.carbs * portions, fats: item.fats * portions }))
     if (addedItems.length) saveEntries([...entries, ...addedItems])
     setActiveCustomMealId(null); setSelectedCustomIngredientId(null); setScreen('diary')
   }
@@ -261,7 +283,7 @@ function App() {
   if (screen === 'scanner') return <BarcodeScannerScreen meal={selectedMeal} onBack={() => setScreen(activeCustomMealId ? 'add-food' : 'add-food')} onFood={(food, meal) => { setSelectedMeal(meal); setSelectedEntryId(null); setSelectedCustomIngredientId(null); setSelectedFood(withFoodNameAlias(food)); setScreen('edit-food') }} />
   if (screen === 'settings') return <div className="app-shell full-screen settings-screen"><header className="subscreen-header settings-screen-header"><button className="back-button" onClick={() => setScreen('diary')} aria-label="Back to diary">←</button><h1>Settings</h1></header><main><Settings goals={goals} usdaApiKey={usdaApiKey} mode={mode} nutrients={nutrients} onChange={updateSettings} /></main></div>
 
-  return <div className="app-shell"><main><section className="summary-card" aria-label="Daily summary"><div className="metric-grid">{nutrients.calories && <ProgressMetric label="Calories" value={totals.calories} goal={goals.calories} color="orange" icon="calories" />}{nutrients.protein && <ProgressMetric label="Protein" value={totals.protein} goal={goals.protein} color="blue" icon="protein" />}{nutrients.carbs && <ProgressMetric label="Carbs" value={totals.carbs} goal={goals.carbs} color="carbs" icon="carbs" />}{nutrients.fats && <ProgressMetric label="Fats" value={totals.fats} goal={goals.fats} color="fats" icon="fats" />}</div></section><div className="section-heading"><div><p className="eyebrow">Your log</p><h2>Meals</h2></div><button className="text-button" onClick={() => openAddFood()}>+ Add food</button></div><div className="meal-list">{mealNames.map((meal) => <MealSection key={meal} meal={meal} entries={entries.filter((entry) => entry.meal === meal)} nutrients={nutrients} onAdd={() => openAddFood(meal)} onEdit={editEntry} onRemove={removeEntry} onRemoveMeal={removeLogMeal} />)}</div><button className="settings-link" onClick={() => setScreen('settings')}>Settings</button></main></div>
+  return <div className="app-shell"><main><section className="summary-card" aria-label="Daily summary"><div className="metric-grid">{nutrients.calories && <ProgressMetric label="Calories" value={totals.calories} goal={goals.calories} color="orange" icon="calories" />}{nutrients.protein && <ProgressMetric label="Protein" value={totals.protein} goal={goals.protein} color="blue" icon="protein" />}{nutrients.carbs && <ProgressMetric label="Carbs" value={totals.carbs} goal={goals.carbs} color="carbs" icon="carbs" />}{nutrients.fats && <ProgressMetric label="Fats" value={totals.fats} goal={goals.fats} color="fats" icon="fats" />}</div></section><div className="section-heading"><div><p className="eyebrow">Your log</p><h2>Meals</h2></div><button className="text-button" onClick={() => openAddFood()}>+ Add food</button></div><div className="meal-list">{mealNames.map((meal) => <MealSection key={meal} meal={meal} entries={todayEntries.filter((entry) => entry.meal === meal)} nutrients={nutrients} onAdd={() => openAddFood(meal)} onEdit={editEntry} onRemove={removeEntry} onRemoveMeal={removeLogMeal} />)}</div><button className="settings-link" onClick={() => setScreen('settings')}>Settings</button></main></div>
 }
 
 type NutrientKind = 'calories' | 'protein' | 'carbs' | 'fats'
@@ -288,7 +310,7 @@ function OverflowFadeText({ as = 'span', children }: { as?: 'span' | 'strong'; c
     ? <strong ref={ref} className={className}>{children}</strong>
     : <span ref={ref} className={className}>{children}</span>
 }
-function ProgressMetric({ label, value, goal, color, icon }: { label: string; value: number; goal: number; unit?: string; color: string; icon: NutrientKind }) { const progress = goal > 0 ? Math.min(value / goal, 1) : 0; const remaining = Math.max(goal - value, 0); const metricColor = `${icon}-value`; return <div className={`metric ${icon}-metric`}><div className="metric-topline"><span className="metric-label"><NutritionIcon kind={icon} /><span>{label}</span></span><span className={`remaining-value ${metricColor}`}><strong>{Math.round(remaining)}</strong> <small>remaining</small></span></div><div className="progress-track" aria-label={`${Math.round(value)} of ${goal}`}><span className={`progress-fill ${color}`} style={{ width: `${progress * 100}%` }} /></div><div className={`metric-values ${metricColor}`}><span>{Math.round(value)}</span><span>{goal}</span></div></div> }
+function ProgressMetric({ label, value, goal, color, icon }: { label: string; value: number; goal: number; unit?: string; color: string; icon: NutrientKind }) { const progress = goal > 0 ? Math.min(value / goal, 1) : 0; const over = value > goal; const amount = over ? value - goal : goal - value; const barProgress = over && value > 0 ? Math.min(goal / value, 1) : progress; const metricColor = `${icon}-value`; const barLabel = over ? `${Math.round(value)} ${label.toLowerCase()} tracked; goal ${Math.round(goal)}; ${Math.round(value - goal)} over` : `${Math.round(value)} of ${Math.round(goal)}`; return <div className={`metric ${icon}-metric`}><div className="metric-topline"><span className="metric-label"><NutritionIcon kind={icon} /><span>{label}</span></span><span className={`remaining-value ${metricColor}${over ? ' is-over' : ''}`}><strong>{Math.round(amount)}</strong> <small>{over ? 'over' : 'remaining'}</small></span></div><div className={`progress-track${over ? ' is-over-goal' : ''}`} aria-label={barLabel}><span className={`progress-fill ${color}`} style={{ width: `${barProgress * 100}%` }} /></div><div className={`metric-values ${metricColor}${over ? ' is-over-goal' : ''}`}><span>{Math.round(value)}</span><span style={over ? { left: `${barProgress * 100}%` } : undefined}>{goal}</span></div></div> }
 function SimpleMetric({ label, value, className, icon }: { label: string; value: number; className: string; icon: 'carbs' | 'fats' }) { return <div className={`metric simple-metric ${className}`}><span><NutritionIcon kind={icon} />{label}</span><strong>{Math.round(value)}</strong></div> }
 function DeleteIcon() { return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12l-.7 13H6.7L6 7Zm3-3h6l1 2H8l1-2Zm-5 2h16v2H4V6Z" /></svg> }
 function CopyIcon() { return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h11a2 2 0 0 1 2 2v13h-2V5H8V3Zm-3 4h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm0 2v11h11V9H5Z" /></svg> }
@@ -346,7 +368,7 @@ function FoodEditScreen({ meal, food, nutrients, entryId, saveLabel, onBack, onN
   const protein = food.proteinPerGram * Math.max(0, quantity)
   const carbs = (food.carbsPerGram ?? 0) * Math.max(0, quantity)
   const fats = (food.fatsPerGram ?? 0) * Math.max(0, quantity)
-  return <div className="app-shell full-screen"><header className="subscreen-header"><button className="back-button" onClick={onBack} aria-label="Back">←</button></header><main><section className="edit-food-card"><p className="eyebrow">Selected food</p><div className="food-name-edit-row"><label className="food-name-field"><span>Name</span><input value={nameText} onChange={(event) => setNameText(event.target.value)} onBlur={() => onNameChange(nameText)} aria-label="Food name" /></label>{food.isVerified && <span className="verified-badge" title="Source: USDA FoodData Central" aria-label="USDA FoodData Central source">✓</span>}</div>{food.brand && <p className="muted compact">{food.brand}</p>}{food.calorieOptions && <div className="calorie-choice" role="group" aria-label="Choose calorie value"><p>Which calorie value looks right?</p>{food.calorieOptions.map((option) => <button key={option.label} type="button" className={calorieChoice === option.caloriesPerGram ? 'calorie-choice-option selected' : 'calorie-choice-option'} onClick={() => setCalorieChoice(option.caloriesPerGram)}>{option.label}</button>)}</div>}<label className="quantity-field"><span>Quantity</span><div><input autoFocus type="number" min="0" step="any" value={quantityText} onChange={(event) => setQuantityText(event.target.value)} /><strong>g</strong></div></label><div className="live-nutrition">{nutrients.calories && <div className="calories-card"><span className="calories-value"><NutritionIcon kind="calories" />Calories</span><strong className="calories-value">{Math.round(calories)} cal</strong></div>}{nutrients.protein && <div className="protein-card"><span className="protein-value"><NutritionIcon kind="protein" />Protein</span><strong className="protein-value">{protein.toFixed(1)} g</strong></div>}{nutrients.carbs && <div className="carbs-card"><span className="carbs-value"><NutritionIcon kind="carbs" />Carbs</span><strong className="carbs-value">{carbs.toFixed(1)} g</strong></div>}{nutrients.fats && <div className="fats-card"><span className="fats-value"><NutritionIcon kind="fats" />Fats</span><strong className="fats-value">{fats.toFixed(1)} g</strong></div>}</div><button className="save-button" disabled={quantity <= 0 || !Number.isFinite(quantity) || !nameText.trim()} onClick={() => onSave({ id: entryId ?? crypto.randomUUID(), name: nameText.trim(), meal, quantity, unit: 'g', calories, protein, carbs, fats, sourceId: food.sourceId, source: food.source, dataType: food.dataType, isVerified: food.isVerified })}>{saveLabel ?? (entryId ? 'Save changes' : `Add to ${meal}`)}</button></section></main></div>
+  return <div className="app-shell full-screen"><header className="subscreen-header"><button className="back-button" onClick={onBack} aria-label="Back">←</button></header><main><section className="edit-food-card"><p className="eyebrow">Selected food</p><div className="food-name-edit-row"><label className="food-name-field"><span>Name</span><input value={nameText} onChange={(event) => setNameText(event.target.value)} onBlur={() => onNameChange(nameText)} aria-label="Food name" /></label>{food.isVerified && <span className="verified-badge" title="Source: USDA FoodData Central" aria-label="USDA FoodData Central source">✓</span>}</div>{food.brand && <p className="muted compact">{food.brand}</p>}{food.calorieOptions && <div className="calorie-choice" role="group" aria-label="Choose calorie value"><p>Which calorie value looks right?</p>{food.calorieOptions.map((option) => <button key={option.label} type="button" className={calorieChoice === option.caloriesPerGram ? 'calorie-choice-option selected' : 'calorie-choice-option'} onClick={() => setCalorieChoice(option.caloriesPerGram)}>{option.label}</button>)}</div>}<label className="quantity-field"><span>Quantity</span><div><input autoFocus type="number" min="0" step="any" value={quantityText} onChange={(event) => setQuantityText(event.target.value)} /><strong>g</strong></div></label><div className="live-nutrition">{nutrients.calories && <div className="calories-card"><span className="calories-value"><NutritionIcon kind="calories" />Calories</span><strong className="calories-value">{Math.round(calories)} cal</strong></div>}{nutrients.protein && <div className="protein-card"><span className="protein-value"><NutritionIcon kind="protein" />Protein</span><strong className="protein-value">{protein.toFixed(1)} g</strong></div>}{nutrients.carbs && <div className="carbs-card"><span className="carbs-value"><NutritionIcon kind="carbs" />Carbs</span><strong className="carbs-value">{carbs.toFixed(1)} g</strong></div>}{nutrients.fats && <div className="fats-card"><span className="fats-value"><NutritionIcon kind="fats" />Fats</span><strong className="fats-value">{fats.toFixed(1)} g</strong></div>}</div><button className="save-button" disabled={quantity <= 0 || !Number.isFinite(quantity) || !nameText.trim()} onClick={() => onSave({ id: entryId ?? crypto.randomUUID(), name: nameText.trim(), meal, date: localDateKey(), quantity, unit: 'g', calories, protein, carbs, fats, sourceId: food.sourceId, source: food.source, dataType: food.dataType, isVerified: food.isVerified })}>{saveLabel ?? (entryId ? 'Save changes' : `Add to ${meal}`)}</button></section></main></div>
 }
 
 function ShareMealButton({ meal, onShare }: { meal: CustomMeal; onShare: (meal: CustomMeal) => Promise<void> }) {
