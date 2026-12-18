@@ -708,3 +708,27 @@ h2 { font-size: 1.45rem; font-weight: 700; letter-spacing: -.045em; }
 .metric-values.is-over-goal { position: relative; justify-content: flex-start; }
 .summary-card .metric-values.is-over-goal span:first-child { color: var(--surplus-color) !important; }
 .metric-values.is-over-goal span:last-child { position: absolute; top: 0; transform: translateX(-100%); }
+
+.add-food-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.add-food-action { display: grid; min-width: 0; min-height: 68px; align-content: center; justify-items: center; gap: 4px; padding: 8px 5px; border: 1px solid var(--theme-border); border-radius: 16px; color: var(--theme-primary); background: var(--theme-soft); font: 700 .72rem/1.15 'DM Sans', ui-sans-serif, system-ui, sans-serif; }
+.add-food-action:hover, .add-food-action:focus-visible { filter: brightness(.96); }
+.add-food-action:focus-visible { outline: 3px solid var(--theme-focus-ring); outline-offset: 2px; }
+.add-food-action-icon { display: grid; height: 24px; place-items: center; font-size: 1.35rem; line-height: 1; }
+.manual-food-name { margin-top: 14px; }
+.manual-food-section-label { margin: 22px 0 0; color: #525951; font-size: .8rem; font-weight: 700; }
+.manual-food-macro-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+.manual-food-macro { display: grid; min-width: 0; gap: 7px; color: #525951; font-size: .74rem; font-weight: 700; }
+.manual-food-macro-title { display: inline-flex; min-height: 18px; align-items: center; gap: 7px; }
+.manual-food-macro-title .nutrition-icon { width: 15px; height: 15px; }
+.manual-food-macro > div { position: relative; min-width: 0; }
+.manual-food-macro input { width: 100%; min-width: 0; padding: 12px 45px 12px 12px; border: 1px solid var(--theme-border); border-radius: 12px; outline: none; color: #29232b; background: rgba(255,255,255,.88); font: 500 16px/1.3 'DM Sans', ui-sans-serif, system-ui, sans-serif; }
+.manual-food-macro input:focus { border-color: var(--theme-primary); box-shadow: 0 0 0 3px var(--theme-focus); }
+.manual-food-macro small { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); color: #8f7a86; font-size: .72rem; }
+.manual-food-macro input[type='number'] { appearance: textfield; -moz-appearance: textfield; }
+.manual-food-macro input[type='number']::-webkit-inner-spin-button, .manual-food-macro input[type='number']::-webkit-outer-spin-button { margin: 0; appearance: none; -webkit-appearance: none; }
+
+/* Keep the expanded My Meals list titleless while leaving its Create Meal action visible. */
+.app-shell:has(.section-search) .result-section:has(.create-meal-button) .result-section-heading { display: flex; justify-content: flex-end; }
+.app-shell:has(.section-search) .result-section:has(.create-meal-button) .result-section-heading > .eyebrow { display: none; }
+.manual-food-card .save-button { margin-top: 20px; }
+@media (max-width: 360px) { .add-food-actions { gap: 6px; } .add-food-action { font-size: .66rem; } }
